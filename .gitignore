@@ -1,0 +1,25 @@
+# 构建产物
+build/
+dist/
+*.apk
+*.idsig
+
+# 词库（体积大，按 README 自行生成）
+app/src/main/assets/dict.bin
+
+# 上游数据与临时文件
+tools/ECDICT-master/
+tools/.filtered.csv
+tools/*.deb
+tools/*.jar
+tools/*.db
+tools/aar/
+tools/jars/
+tools/native/
+tools/node_modules/
+tools/ex/
+*.log
+
+# 系统
+.DS_Store
+keys/

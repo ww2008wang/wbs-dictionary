@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">wbs dic</string>
+    <string name="search_hint">输入英文单词…</string>
+    <string name="tab_search">查词</string>
+    <string name="tab_saved">生词本</string>
+    <string name="tab_history">历史</string>
+    <string name="tab_log">日志</string>
+    <string name="speak">🔊 朗读</string>
+    <string name="save">＋ 生词本</string>
+    <string name="saved">✓ 已收藏</string>
+    <string name="not_found">未找到 “%1$s”，请检查拼写</string>
+    <string name="hint_initial">输入英文单词开始查词</string>
+    <string name="section_cn">英汉释义</string>
+    <string name="section_en">英英释义</string>
+    <string name="section_exchange">词形变化</string>
+    <string name="section_tags">标签 / 词频</string>
+    <string name="other_matches">相关词条</string>
+</resources>
