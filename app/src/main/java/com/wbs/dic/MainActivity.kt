@@ -9,9 +9,12 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.TextWatcher
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -34,6 +37,7 @@ class MainActivity : Activity() {
 
     private lateinit var input: EditText
     private lateinit var list: ListView
+    private lateinit var listDivider: View
     private lateinit var detail: WordDetailView
     private lateinit var adapter: SuggestAdapter
     private lateinit var title: TextView
@@ -55,6 +59,9 @@ class MainActivity : Activity() {
     private var pendingWord: String? = null
     private var destroyed = false
 
+    /** 左侧列表当前是否展开。查词页选中词条后收起，让释义占满整屏。 */
+    private var listShown = true
+
     private val logListener: () -> Unit = {
         ui.post { if (!destroyed && tab == TAB_LOG) refreshLog() }
     }
@@ -68,6 +75,7 @@ class MainActivity : Activity() {
 
         input = findViewById(R.id.search_input)
         list = findViewById(R.id.suggest_list)
+        listDivider = findViewById(R.id.list_divider)
         detail = findViewById(R.id.word_detail)
         title = findViewById(R.id.tab_title)
         contentMain = findViewById(R.id.content_main)
@@ -122,9 +130,20 @@ class MainActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 if (tab != TAB_SEARCH) return
+                setListShown(true)
                 scheduleSearch(s?.toString().orEmpty())
             }
         })
+        // 点搜索框 / 输入框获得焦点 = 又要找词，左侧列表自动展开
+        input.setOnClickListener {
+            if (tab == TAB_SEARCH) {
+                setListShown(true)
+                showKeyboard()
+            }
+        }
+        input.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && tab == TAB_SEARCH) setListShown(true)
+        }
         input.setOnEditorActionListener { _, actionId, key ->
             val submit = actionId == EditorInfo.IME_ACTION_SEARCH ||
                 (key != null && key.keyCode == KeyEvent.KEYCODE_ENTER && key.action == KeyEvent.ACTION_DOWN)
@@ -242,6 +261,8 @@ class MainActivity : Activity() {
         tab = i.coerceIn(0, TAB_LOG)
         paintTabs()
         applyTabVisibility()
+        // 生词本 / 历史 / 日志里列表就是内容本身，一定要展开；回到查词页也展开
+        setListShown(true)
         when (tab) {
             TAB_SEARCH -> scheduleSearch(input.text?.toString().orEmpty())
             TAB_LOG -> refreshLog()
@@ -341,6 +362,11 @@ class MainActivity : Activity() {
 
     private fun onWordChosen(word: String) {
         if (word.isBlank()) return
+        if (tab == TAB_SEARCH) {
+            // 查词后左列自动收起，让释义占满整屏；点搜索框 / 切标签会重新展开
+            setListShown(false)
+            hideKeyboard()
+        }
         if (!dictReady) {
             pendingWord = word
             detail.showLoading("正在加载词库…")
@@ -373,6 +399,43 @@ class MainActivity : Activity() {
     private fun speak(word: String) {
         runCatching { tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "w_$word") }
             .onFailure { Diag.log("朗读失败: ${it.javaClass.simpleName}") }
+    }
+
+    // ------------------------------------------------------------ 左列展开 / 收起
+
+    /**
+     * 展开或收起左侧单词列表。收起时列表和分隔线一起隐藏，右侧释义自动铺满整屏。
+     * 用 [TransitionManager] 给宽度变化一个很短的过渡，不然整块会硬跳。
+     */
+    private fun setListShown(show: Boolean) {
+        if (listShown == show) return
+        listShown = show
+        val target = if (show) View.VISIBLE else View.GONE
+        if (contentMain.visibility != View.VISIBLE) {
+            // 日志页里内容区是隐藏的，直接改状态，不跑动画
+            list.visibility = target
+            listDivider.visibility = target
+            return
+        }
+        val transition = AutoTransition()
+        transition.duration = 160
+        TransitionManager.beginDelayedTransition(contentMain, transition)
+        list.visibility = target
+        listDivider.visibility = target
+    }
+
+    private fun hideKeyboard() {
+        runCatching {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(input.windowToken, 0)
+        }
+    }
+
+    private fun showKeyboard() {
+        runCatching {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun firstWord(s: String): String =
